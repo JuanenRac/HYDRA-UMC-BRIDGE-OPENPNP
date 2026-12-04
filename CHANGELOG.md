@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.2.8] - The bridge runs as a service and a higher coverage floor
 
 - **The coverage floor of the tests follows the measured value:** it goes from 90 to 95 percent, so a drop in the coverage of the tests is caught by the CI.
 
