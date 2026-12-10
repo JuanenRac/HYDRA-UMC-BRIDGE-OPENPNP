@@ -40,6 +40,17 @@ from hydra_umc_sdk.bridge_transport import MqttPublish
 
 from .handoff import BoardIdentity, SimulatedBoardHandoff
 
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A 3xx answer is an error, never a new request: urllib would copy the credential to whatever address the answer names."""
+
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
+_open_url = urllib.request.build_opener(_NoRedirects()).open
+
+
 TRACE_SCHEMA_VERSION = "1.0"
 EVENT_TOPIC = "hydra/bridges/openpnp/event/board"
 BOARD_KIND = "board_handoff"
@@ -161,7 +172,7 @@ class DatalakeSink:
     def _urllib_post(self, url: str, body: bytes, headers: dict[str, str]) -> int:
         request = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:  # noqa: S310 - the scheme was checked
+            with _open_url(request, timeout=self._timeout) as response:  # noqa: S310 - the scheme was checked
                 return int(response.status)
         except urllib.error.HTTPError as error:
             return int(error.code)

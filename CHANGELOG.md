@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **A token is no longer sent on to another address by a redirect:** requests that carry a credential followed a `3xx` answer and took the `Authorization` header with them, even to another host. A redirect is now an error: give the final address in the configuration.
+
 ## [0.2.8] - The bridge runs as a service and a higher coverage floor
 
 - **The coverage floor of the tests follows the measured value:** it goes from 90 to 95 percent, so a drop in the coverage of the tests is caught by the CI.

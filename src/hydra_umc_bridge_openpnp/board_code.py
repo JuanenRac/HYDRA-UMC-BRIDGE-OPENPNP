@@ -34,6 +34,17 @@ from typing import Callable, Sequence
 
 from .board_flow import IDENTIFIER
 
+
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A 3xx answer is an error, never a new request: urllib would copy the credential to whatever address the answer names."""
+
+    def redirect_request(self, *args: object, **kwargs: object) -> None:
+        return None
+
+
+_open_url = urllib.request.build_opener(_NoRedirects()).open
+
+
 MODE_OFF = "off"
 MODE_ADVISORY = "advisory"
 MODE_REQUIRED = "required"
@@ -131,7 +142,7 @@ class VisionNodeCodeSource:
     def _urllib_post(self, url: str, body: bytes, headers: dict[str, str]) -> tuple[int, bytes]:
         request = urllib.request.Request(url, data=body, headers=headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:  # noqa: S310 - the scheme was checked
+            with _open_url(request, timeout=self._timeout) as response:  # noqa: S310 - the scheme was checked
                 return int(response.status), response.read(MAX_RESPONSE_BYTES + 1)
         except urllib.error.HTTPError as error:
             return int(error.code), b""
