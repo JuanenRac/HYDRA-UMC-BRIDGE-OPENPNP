@@ -50,6 +50,31 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("CONFIG=PASS", out)
 
+    def test_unusable_mqtt_connection_values_are_refused_by_name(self) -> None:
+        cases = [
+            ("[mqtt]\nconnect_retry_delay_seconds = -1.0\n", "connect_retry_delay_seconds"),
+            ("[mqtt]\nconnect_retry_delay_seconds = nan\n", "connect_retry_delay_seconds"),
+            ("[mqtt]\nconnect_retry_delay_seconds = inf\n", "connect_retry_delay_seconds"),
+            ("[mqtt]\nconnect_retry_delay_seconds = true\n", "connect_retry_delay_seconds"),
+            ("[mqtt]\nmax_connect_attempts = 0\n", "max_connect_attempts"),
+            ("[mqtt]\nmax_connect_attempts = -3\n", "max_connect_attempts"),
+            ("[mqtt]\nmax_connect_attempts = true\n", "max_connect_attempts"),
+            ("[mqtt]\nhost = ''\n", "mqtt.host"),
+            ("[mqtt]\nhost = '   '\n", "mqtt.host"),
+            ("[mqtt]\nhost = 7\n", "mqtt.host"),
+            ("[mqtt]\nclient_id = ''\n", "mqtt.client_id"),
+            ("[mqtt]\nclient_id = 5\n", "mqtt.client_id"),
+        ]
+        for text, named in cases:
+            with self.subTest(text=text):
+                code, _, err = run_main("--config", self.write(text), "--check")
+                self.assertEqual(code, 2)
+                self.assertIn(named, err)
+
+    def test_a_zero_retry_delay_is_still_allowed(self) -> None:
+        config = service.load_config(self.write("[mqtt]\nconnect_retry_delay_seconds = 0\n"))
+        self.assertEqual(config.mqtt.connect_retry_delay_seconds, 0.0)
+
     def test_a_wrong_file_is_refused_by_name(self) -> None:
         cases = [
             ("[mqtt]\nhots = 'x'\n", "hots"),
