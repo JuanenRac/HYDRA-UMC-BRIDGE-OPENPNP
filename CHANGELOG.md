@@ -8,6 +8,10 @@ All notable changes to this project are documented here.
 
 - The configuration file now refuses an empty broker host or client id, fewer than one connection attempt, and a retry delay that is negative, not a number or infinite; before, they were accepted and failed only when the service tried to connect.
 
+### Added
+
+- Tests for the edges: a clock that goes back past the limit, an empty or binary cell file, an SMEMA watch interval that is NaN, infinite, negative or not a number, a state file that is damaged, too large or holds values that are not text, a save that cannot be written, a watch whose round or whose withdraw fails, a lost link while publishing, and settings messages with no key, too large or not an object. The package line and branch coverage goes from 95% to 97% (320 to 341 tests).
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
