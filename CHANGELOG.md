@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The maximum age of the OpenPnP state file (`HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS`) and the SMEMA watch interval (`HYDRA_UMC_OPENPNP_SMEMA_WATCH_S`) are plain ASCII digits (`30`, `0.25`). `float()` also took `1_0`, digits of other scripts and `1e3`; those now keep the default.
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.

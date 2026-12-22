@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,18 @@ from hydra_umc_sdk.bridge_contract import MachineState
 STATE_FILE_ENVIRONMENT = "HYDRA_UMC_OPENPNP_STATE_FILE"
 MAX_AGE_ENVIRONMENT = "HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS"
 DEFAULT_MAX_AGE_MS = 15 * 60 * 1000
+
+_PLAIN_SECONDS = re.compile(r"[0-9]+(?:\.[0-9]+)?\Z")
+
+
+def plain_seconds(text: str) -> float | None:
+    """A number of seconds written as plain ASCII digits (``30`` or ``0.25``), or None for any other text.
+
+    ``float()`` alone also takes ``1_0``, digits of other scripts, ``1e3``, ``inf`` and ``nan`` as numbers, so a setting
+    written in one of those ways would have been read as a different value than the text says."""
+
+    text = text.strip()
+    return float(text) if _PLAIN_SECONDS.match(text) else None
 EXPECTED_ORIGIN = "openpnp-events"
 MAX_FILE_BYTES = 16 * 1024
 
@@ -144,9 +157,6 @@ class OpenPnpStateSource:
         path = env.get(STATE_FILE_ENVIRONMENT, "").strip()
         if not path:
             return None
-        try:
-            seconds = float(env.get(MAX_AGE_ENVIRONMENT, ""))
-            max_age_ms = int(seconds * 1000) if seconds > 0 and seconds < 10**9 else DEFAULT_MAX_AGE_MS
-        except ValueError:
-            max_age_ms = DEFAULT_MAX_AGE_MS
+        seconds = plain_seconds(env.get(MAX_AGE_ENVIRONMENT, ""))
+        max_age_ms = int(seconds * 1000) if seconds is not None and 0 < seconds < 10**9 else DEFAULT_MAX_AGE_MS
         return cls(path, max_age_ms=max_age_ms)
