@@ -137,6 +137,17 @@ class SourceTests(unittest.TestCase):
                 default = OpenPnpStateSource.from_environment({"HYDRA_UMC_OPENPNP_STATE_FILE": "/tmp/s.json", "HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS": text})
                 self.assertEqual(default._max_age_ms, 15 * 60 * 1000)  # noqa: SLF001
 
+    def test_the_maximum_age_is_plain_ascii_digits(self):
+        name = "HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS"
+        for text in ("1_0", "\u0663\u0660", "\uff13\uff10", "1e3", "+30", "30.", ".5", "0x1e", "3 0"):
+            with self.subTest(text=text):
+                source = OpenPnpStateSource.from_environment({"HYDRA_UMC_OPENPNP_STATE_FILE": "/tmp/s.json", name: text})
+                self.assertEqual(source._max_age_ms, 15 * 60 * 1000)  # noqa: SLF001
+        for text, expected in (("30", 30_000), (" 45 ", 45_000), ("0.5", 500)):
+            with self.subTest(text=text):
+                source = OpenPnpStateSource.from_environment({"HYDRA_UMC_OPENPNP_STATE_FILE": "/tmp/s.json", name: text})
+                self.assertEqual(source._max_age_ms, expected)  # noqa: SLF001
+
 
 def job_message(phase=JobPhase.LOAD, key="k-1", claimed=MachineState.IDLE):
     return json.dumps(job_to_dict(BridgeJob("j-1", key, "orchestrator", phase, claimed, {"board_id": "PCB-001"}))).encode()

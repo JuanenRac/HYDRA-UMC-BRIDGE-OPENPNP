@@ -71,7 +71,7 @@ from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follo
 from .board_flow import BoardFlow
 from .handoff import BoardIdentity, SimulatedBoardHandoff, simulate_board_handoff
 from .board_code import CodeCheck, CodeSource, MODE_OFF, board_code_mode_from_environment, check_board_code
-from .observation import OpenPnpObservation
+from .observation import OpenPnpObservation, plain_seconds
 from .remote_settings import SETTINGS_TOPIC, SettingsVerifier, parse_remote_settings, remote_settings_allowed, stricter_board_code
 from .smema import SmemaDecision, SmemaReceiver, SmemaSender
 from .traceability import BoardTraceRecorder
@@ -560,11 +560,8 @@ def smema_watch_seconds(environment: dict[str, str] | None = None) -> float:
     raw = (os.environ if environment is None else environment).get(SMEMA_WATCH_ENVIRONMENT_NAME, "").strip()
     if not raw:
         return DEFAULT_SMEMA_WATCH_SECONDS
-    try:
-        value = float(raw)
-    except ValueError:
-        return DEFAULT_SMEMA_WATCH_SECONDS
-    return value if value >= 0 and value == value and value != float("inf") else DEFAULT_SMEMA_WATCH_SECONDS
+    value = plain_seconds(raw)
+    return value if value is not None and value != float("inf") else DEFAULT_SMEMA_WATCH_SECONDS
 
 
 def _watch_smema(bridge: Any, client: object, interval: float, stop: threading.Event) -> None:
