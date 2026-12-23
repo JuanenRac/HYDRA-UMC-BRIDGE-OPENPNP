@@ -315,6 +315,14 @@ class MqttSmemaTests(unittest.TestCase):
         self.assertEqual([smema_watch_seconds({name: v}) for v in ("", "0", "0.25", "2", "-1", "nan", "inf", "abc")], [1.0, 0.0, 0.25, 2.0, 1.0, 1.0, 1.0, 1.0])
         self.assertEqual(smema_watch_seconds({}), 1.0)
 
+    def test_the_interval_of_the_watch_is_plain_ascii_digits(self):
+        from hydra_umc_bridge_openpnp.mqtt_transport import smema_watch_seconds
+
+        name = "HYDRA_UMC_OPENPNP_SMEMA_WATCH_S"
+        for text in ("1_0", "\u0663", "\uff12", "1e1", "+2", "2.", ".5", "0x2", "0_0"):
+            with self.subTest(text=text):
+                self.assertEqual(smema_watch_seconds({name: text}), 1.0)
+
     def test_a_sensor_decides_when_there_is_one_and_the_message_is_ignored(self):
         bridge = self.build(fixture_empty=lambda: False, board_staged=lambda: False)
         (_, ready, _), _ = message(bridge, "cmd/smema_ready", {"ready": True, "fixture_empty": True})
