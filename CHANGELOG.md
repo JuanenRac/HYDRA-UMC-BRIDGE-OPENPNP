@@ -7,11 +7,16 @@ All notable changes to this project are documented here.
 ### Fixed
 
 - The maximum age of the OpenPnP state file (`HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS`) and the SMEMA watch interval (`HYDRA_UMC_OPENPNP_SMEMA_WATCH_S`) are plain ASCII digits (`30`, `0.25`). `float()` also took `1_0`, digits of other scripts and `1e3`; those now keep the default.
+- The configuration file now refuses an empty broker host or client id, fewer than one connection attempt, and a retry delay that is negative, not a number or infinite; before, they were accepted and failed only when the service tried to connect.
 
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
 - The name and e-mail of the author are now in the file headers.
+
+### Added
+
+- Tests for the edges: a clock that goes back past the limit, an empty or binary cell file, an SMEMA watch interval that is NaN, infinite, negative or not a number, a state file that is damaged, too large or holds values that are not text, a save that cannot be written, a watch whose round or whose withdraw fails, a lost link while publishing, and settings messages with no key, too large or not an object. The package line and branch coverage goes from 95% to 97% (320 to 341 tests).
 
 ## [0.3.0] - Pinned to SDK 0.8.0.1 and shared tooling refresh
 
