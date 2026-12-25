@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.1] - Stricter configuration values and edge tests
+
 ### Fixed
 
 - The maximum age of the OpenPnP state file (`HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS`) and the SMEMA watch interval (`HYDRA_UMC_OPENPNP_SMEMA_WATCH_S`) are plain ASCII digits (`30`, `0.25`). `float()` also took `1_0`, digits of other scripts and `1e3`; those now keep the default.
