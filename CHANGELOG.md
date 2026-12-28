@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- The documents say that the maintainer has moved a real pick and place machine through this bridge (details of that run not recorded); the hardware evidence is now `bench`.
+
 ## [0.3.1] - Stricter configuration values and edge tests
 
 ### Fixed
