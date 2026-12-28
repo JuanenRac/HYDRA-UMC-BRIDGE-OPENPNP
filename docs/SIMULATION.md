@@ -33,4 +33,4 @@ those cases skip themselves there and run in the normal test run on a machine th
 
 ## What it cannot show
 
-A real OpenPnP installation and its machine, real conveyors and SMEMA wiring, feeders and cameras. The hardware row of the status table therefore stays at "simulated" until a person has run the bridge on a real setup.
+A real OpenPnP installation and its machine, real conveyors and SMEMA wiring, feeders and cameras. The maintainer has moved a real pick and place machine through this bridge; the details of that run are not recorded, and it is not part of this simulation bench.

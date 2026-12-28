@@ -130,5 +130,5 @@
       "level": "untested"
     }
   ],
-  "footer": "Never connected to a real OpenPnP machine or a real line: tested with simulations and fixtures."
+  "footer": "Tests use simulations and fixtures; the maintainer has moved a real pick and place machine."
 }
