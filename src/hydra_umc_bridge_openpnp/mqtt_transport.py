@@ -278,7 +278,10 @@ class OpenPnpMqttBridge:
                 output.withdraw()
 
     def _reconcile_smema(self, observed: MachineState | None, empty: bool, staged: bool) -> None:
-        """Withdraw any SMEMA output whose condition has stopped being true (the cell not READY, the machine not idle, the fixture full)."""
+        """Withdraw any SMEMA output whose condition has stopped being true (the cell not READY, the machine not idle, the fixture full, the global stop)."""
+        if self.global_stop.blocks():
+            self._withdraw_smema()
+            return
         if self._smema_receiver is not None:
             self._smema_receiver.reconcile(self._cell_state(), observed, fixture_empty=empty)
         if self._smema_sender is not None:
@@ -385,12 +388,25 @@ class OpenPnpMqttBridge:
                 code_check = self._check_code(job.phase, board_id)
         except (json.JSONDecodeError, BridgeError, UnicodeDecodeError) as error:
             decision: Any = {"allowed": False, "handoff": "none", "reason": f"malformed job payload: {error}", "mode": "simulation-only", "observed": False}
-            return MqttPublish(result_topic, json.dumps(decision))
+            if not self._is_abort(payload):
+                return MqttPublish(result_topic, json.dumps(decision))
+            return self._abort(result_topic)  # an abort that names no board still takes the outputs down
+        if job.phase is JobPhase.ABORT:
+            # first of all: whatever the key, the store or the board say, an abort takes the outputs down
+            with self._smema_lock:
+                self._withdraw_smema()
         # one key space per verb: asking the gate with `cmd/job` and then handing off with the same job must run the hand-off
         key = f"job:{job.idempotency_key}"
-        repeat = self._repeat(key, result_topic)
+        try:
+            repeat = self._repeat(key, result_topic)
+        except Exception:
+            if job.phase is not JobPhase.ABORT:
+                raise
+            _LOG.exception("could not look up the key of an abort")
+            return self._abort(result_topic)
         if repeat is not None:
-            return repeat
+            # the stored answer may be the one of the job being aborted: an abort is answered for what it just did
+            return self._abort(result_topic) if job.phase is JobPhase.ABORT else repeat
         try:
             observation = self._read_state()
             decision = self._board_flow.plan(job, self._cell_state(), board_id, observation.machine_state if observation is not None else None)
@@ -416,6 +432,25 @@ class OpenPnpMqttBridge:
         except Exception as error:  # noqa: BLE001
             _LOG.exception("cmd/job failed")
             return self._answer(key, self._refusal("cmd/job", f"the job could not be handled: {type(error).__name__}"))
+
+    @staticmethod
+    def _is_abort(payload: bytes) -> bool:
+        try:
+            body = json.loads(payload)
+        except (ValueError, UnicodeDecodeError, RecursionError):
+            return False
+        phase = body.get("phase") if isinstance(body, dict) else None
+        return isinstance(phase, str) and phase.strip().upper() == "ABORT"
+
+    def _abort(self, result_topic: str) -> MqttPublish:
+        """Take the SMEMA outputs down and say so: the whole effect an abort has on this bridge."""
+        result: dict[str, object] = {"allowed": True, "handoff": "none", "forwarded": False, "mode": "simulation-only"}
+        result["reason"] = "abort acknowledged by the gate only - nothing was stopped; this bridge does not drive OpenPnP"
+        if self._smema_receiver is not None or self._smema_sender is not None:
+            with self._smema_lock:
+                self._withdraw_smema()
+            result["smema_withdrawn"] = True
+        return MqttPublish(result_topic, json.dumps(result))
 
     def _handle_handoff(self, payload: bytes) -> list[MqttPublish]:
         result_topic = f"{TOPIC_PREFIX}cmd/handoff/result"
@@ -533,6 +568,8 @@ class MessageDispatcher(SharedMessageDispatcher):
             return
         if guard is not None and guard.enabled and getattr(message, "topic", None) == guard.topic:
             guard.observe(bytes(message.payload))  # type: ignore[attr-defined]
+            if guard.blocks() and isinstance(self._bridge, OpenPnpMqttBridge):
+                self._bridge.withdraw_smema()  # an output that was asserted falls with the announcement, not at the next round of the watch
             return
         super().on_message(client, userdata, message)
 

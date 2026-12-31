@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An `ABORT` always takes the SMEMA outputs down:** also with a key already used, without `parameters.board_id` or with the key store locked.
+- **The global stop takes down the SMEMA outputs that were already asserted,** as soon as it is announced and at every round of the watch.
+
 ### Changed
 
 - The README files in the eight languages state the current number of automated tests, 343.
