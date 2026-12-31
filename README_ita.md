@@ -249,7 +249,7 @@ HYDRA-UMC-BRIDGE-OPENPNP/
 │   ├── evidence.py                                          prove locali deterministiche
 │   ├── configuration.py                                     controllo XML di sola lettura
 │   └── mqtt_transport.py                                    trasporto MQTT di comandi, stato ed eventi di scheda
-├── tests/                                                   208 test, con fixture SMEMA e di tracciabilità
+├── tests/                                                   346 test, con fixture SMEMA e di tracciabilità
 ├── docs/                                                    guida del bridge, prove di passaggio
 ├── openpnp-scripts/                                         script di eventi che scrivono il file di stato esposto da OpenPnP
 ├── tools/                                                   esecutore di build e test, aumento di versione, validatore CI, generatori e controlli di README e immagini

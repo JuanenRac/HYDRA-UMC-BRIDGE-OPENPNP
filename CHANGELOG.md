@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Repository structure: the number of automated tests shown in the tree and in the picture is the current one (346).
 - READMEs: the number of automated tests is the one of the last run on GitHub (346).
 
 ## [0.3.2] - Abort and global stop take the SMEMA outputs down
