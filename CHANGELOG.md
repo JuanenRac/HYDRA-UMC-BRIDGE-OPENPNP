@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- READMEs: the number of automated tests is the one of the last run on GitHub (346).
+
 ## [0.3.2] - Abort and global stop take the SMEMA outputs down
 
 ### Fixed
