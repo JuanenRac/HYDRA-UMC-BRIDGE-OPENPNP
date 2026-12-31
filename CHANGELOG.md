@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.3.2] - Abort and global stop take the SMEMA outputs down
+
 ### Fixed
 
 - **An `ABORT` always takes the SMEMA outputs down:** also with a key already used, without `parameters.board_id` or with the key store locked.
