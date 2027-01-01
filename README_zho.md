@@ -249,7 +249,7 @@ HYDRA-UMC-BRIDGE-OPENPNP/
 │   ├── evidence.py                                          确定性的本地证据
 │   ├── configuration.py                                     只读检查 XML
 │   └── mqtt_transport.py                                    MQTT 命令、状态与板卡事件传输
-├── tests/                                                   208 项测试（含 SMEMA 与可追溯夹具）
+├── tests/                                                   346 项测试（含 SMEMA 与可追溯夹具）
 ├── docs/                                                    桥接指南、交接证据
 ├── openpnp-scripts/                                         写入 OpenPnP 所暴露状态文件的事件脚本
 ├── tools/                                                   构建与测试运行器、版本提升、CI 校验、README 与图片的生成和检查

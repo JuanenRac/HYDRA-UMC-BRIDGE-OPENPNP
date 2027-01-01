@@ -249,7 +249,7 @@ HYDRA-UMC-BRIDGE-OPENPNP/
 │   ├── evidence.py                                          決定論的なローカルの証拠
 │   ├── configuration.py                                     XML の読み取り専用検査
 │   └── mqtt_transport.py                                    MQTT のコマンド・状態・基板イベントのトランスポート
-├── tests/                                                   208 件（SMEMA とトレーサビリティのフィクスチャ付き）
+├── tests/                                                   346 件（SMEMA とトレーサビリティのフィクスチャ付き）
 ├── docs/                                                    ブリッジガイド、受け渡しの証拠
 ├── openpnp-scripts/                                         OpenPnP が公開する状態ファイルを書くイベントスクリプト
 ├── tools/                                                   ビルド・テスト実行、バージョン引き上げ、CI 検証、README と図の生成・検査

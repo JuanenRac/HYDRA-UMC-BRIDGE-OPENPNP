@@ -156,14 +156,14 @@
         {
           "name": "tests/",
           "desc": {
-            "en": "208 tests, with SMEMA and traceability fixtures",
-            "es": "208 pruebas, con montajes de SMEMA y trazabilidad",
-            "de": "208 Tests, mit SMEMA- und Rückverfolgbarkeits-Fixtures",
-            "fr": "208 tests, avec des bancs SMEMA et de traçabilité",
-            "it": "208 test, con fixture SMEMA e di tracciabilità",
-            "ja": "208 件（SMEMA とトレーサビリティのフィクスチャ付き）",
-            "zh": "208 项测试（含 SMEMA 与可追溯夹具）",
-            "pt": "208 testes, com fixtures de SMEMA e rastreabilidade"
+            "en": "346 tests, with SMEMA and traceability fixtures",
+            "es": "346 pruebas, con montajes de SMEMA y trazabilidad",
+            "de": "346 Tests, mit SMEMA- und Rückverfolgbarkeits-Fixtures",
+            "fr": "346 tests, avec des bancs SMEMA et de traçabilité",
+            "it": "346 test, con fixture SMEMA e di tracciabilità",
+            "ja": "346 件（SMEMA とトレーサビリティのフィクスチャ付き）",
+            "zh": "346 项测试（含 SMEMA 与可追溯夹具）",
+            "pt": "346 testes, com fixtures de SMEMA e rastreabilidade"
           }
         },
         {
