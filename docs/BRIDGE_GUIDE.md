@@ -76,6 +76,10 @@ While the last announcement says `SAFE_STOP`, says anything but `READY`, or cann
 
 A job key is handled once. When a key was claimed but no answer was stored (the bridge stopped between the claim and the answer), the repeat of that key is refused with "this idempotency_key was already handled" and nothing is planned again. With `HYDRA_UMC_OPENPNP_IN_DOUBT_CONSULT=1` (default off) the bridge instead reads the state OpenPnP itself reported (the state file of its event scripts, see "Observed machine state") and answers the repeat with `in_doubt: true`, `machine_state`, `event`, `job`, `observed: true` and `forwarded: false`; the reading is stored under the key, so a further repeat gets the same answer. It applies to `cmd/job` and `cmd/handoff` alike, each under its own key. It is a reading, not a decision: the gate is not asked again and `allowed` stays `false`. Without a state source, or with a reading that is old, missing or not from the event scripts, the repeat stays refused. Exercised with a scripted state source only.
 
+## Signed commands
+
+Off by default. With `HYDRA_UMC_OPENPNP_SIGNED_COMMANDS=yes` every `cmd/job` (and every `cmd/handoff`), an ABORT too, must carry a signature and an expiry, as `docs/BRIDGE_CONTRACT.md` of HYDRA-UMC-SDK describes; the key is in `HYDRA_UMC_OPENPNP_COMMAND_KEY_FILE` (at least 32 characters, mode 600), and `HYDRA_UMC_OPENPNP_COMMAND_MAX_SKEW_MS` and `HYDRA_UMC_OPENPNP_COMMAND_MAX_EXPIRES_MS` set the limits. Without a usable key the bridge does not start. Whoever sends jobs has to sign them before this is switched on.
+
 ## Hardware acceptance gate
 
 Identify the machine/profile and fixture, read state without motion, bind an inspected profile to a physical machine, verify board/recipe/lot traceability, test controlled stop, then conduct dry hand-off HIL trials. Native OpenPnP/machine safety remains authoritative.
