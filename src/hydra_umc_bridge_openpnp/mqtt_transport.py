@@ -63,6 +63,7 @@ from typing import Any, Callable
 
 from hydra_umc_sdk.bridge_contract import BridgeError, CellState, JobPhase, MachineState, job_from_dict
 from hydra_umc_sdk.job_intake import IdempotencyStore
+from hydra_umc_sdk.signed_commands import CommandVerifier
 from hydra_umc_sdk.bridge_transport import BridgeHardening, hardening_from_environment
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
 from hydra_umc_sdk.bridge_transport import MqttPublish, connect_with_retry, open_bridge_client  # noqa: F401
@@ -123,6 +124,8 @@ class OpenPnpMqttBridge:
         in_doubt_consult: bool | None = None,
     ) -> None:
         self._cell_state = cell_state
+        # off unless HYDRA_UMC_OPENPNP_SIGNED_COMMANDS=yes; then an unusable key stops the start
+        self._verifier = CommandVerifier.from_environment("OPENPNP")
         # reads the state OpenPnP last reported (observation.OpenPnpStateSource); None keeps the old behaviour: the claim of the job
         self._state_source = state_source
         self._clock = clock
@@ -203,6 +206,14 @@ class OpenPnpMqttBridge:
             return []
         if len(payload) > MAX_PAYLOAD_BYTES:
             return [self._refusal(suffix, f"payload is larger than {MAX_PAYLOAD_BYTES} bytes")]
+        if self._verifier.enabled:
+            try:
+                signed = json.loads(payload)
+            except (ValueError, RecursionError):
+                signed = None
+            verdict = self._verifier.check(topic, signed)
+            if not verdict.ok:
+                return [self._refusal(suffix, verdict.reason)]
         try:
             return [self._handle_job(payload)] if suffix == "cmd/job" else self._handle_handoff(payload)
         except Exception as error:  # noqa: BLE001 - nothing a message does may end the loop
