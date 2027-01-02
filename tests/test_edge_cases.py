@@ -119,8 +119,8 @@ class PayloadTests(unittest.TestCase):
     def bridge(self, store=None):
         return OpenPnpMqttBridge(lambda: CellState.READY, store)
 
-    def test_this_bridge_has_no_stop_verb_and_an_abort_stops_nothing(self):
-        self.assertEqual(STOP_VERBS, frozenset())
+    def test_only_stop_has_its_own_lane_and_an_abort_stops_nothing(self):
+        self.assertEqual(STOP_VERBS, frozenset({"cmd/stop"}))
         publishes = self.bridge().handle_message(f"{TOPIC_PREFIX}cmd/job", json.dumps(job_to_dict(job(JobPhase.ABORT))).encode())
         result = json.loads(publishes[0].payload)
         self.assertIs(result["forwarded"], False)

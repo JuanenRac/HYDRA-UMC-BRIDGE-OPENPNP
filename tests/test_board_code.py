@@ -67,7 +67,8 @@ class CheckTests(unittest.TestCase):
     def test_the_mode_comes_from_the_environment_and_defaults_to_off(self):
         self.assertEqual(board_code_mode_from_environment({}), "off")
         self.assertEqual(board_code_mode_from_environment({"HYDRA_UMC_OPENPNP_BOARD_CODE": "Required"}), "required")
-        self.assertEqual(board_code_mode_from_environment({"HYDRA_UMC_OPENPNP_BOARD_CODE": "banana"}), "off")
+        with self.assertLogs(level="WARNING"):
+            self.assertEqual(board_code_mode_from_environment({"HYDRA_UMC_OPENPNP_BOARD_CODE": "requird"}), "required")
 
 
 def job_message(phase=JobPhase.LOAD, board="PCB-1", key="k-1"):

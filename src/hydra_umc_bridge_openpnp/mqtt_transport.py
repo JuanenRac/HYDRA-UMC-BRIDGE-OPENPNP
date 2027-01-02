@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import json
 import logging
+import signal
 import os
 import threading
 import time
@@ -84,7 +85,10 @@ AVAILABILITY_TOPIC = f"{TOPIC_PREFIX}availability"
 MAX_PAYLOAD_BYTES = 16 * 1024
 
 # This bridge drives nothing, so it has no stop command: every message waits its turn on the one lane.
-STOP_VERBS: frozenset[str] = frozenset()
+STOP_VERBS: frozenset[str] = frozenset({"cmd/stop"})
+# the names every bridge answers to (the server sends them); this one moves nothing, so only `stop` has something to do here
+COMMON_VERBS: frozenset[str] = frozenset({"cmd/stop", "cmd/pause", "cmd/resume"})
+RESULT_QOS = 1  # an answer to a command is published at least once, like the other bridges
 
 # Refused while the server announces a global stop (when the bridge follows it): a hand-off moves a board, a job asks for work (an abort is let through) and asserting an SMEMA line lets a board travel (withdrawing it is always allowed).
 MOVING_VERBS: frozenset[str] = frozenset({"cmd/handoff"})
@@ -189,6 +193,8 @@ class OpenPnpMqttBridge:
         refused = self.global_stop.refusal(suffix, payload, moving=MOVING_VERBS, assertions=SMEMA_ASSERTIONS)
         if refused is not None:
             return [self._refusal(suffix, refused)]
+        if suffix in COMMON_VERBS:
+            return [self._common_verb(suffix)]
         if suffix in {"cmd/smema_status", "cmd/smema_ready", "cmd/smema_offer"}:
             if self._smema_receiver is None and self._smema_sender is None:
                 return []
@@ -219,6 +225,21 @@ class OpenPnpMqttBridge:
         except Exception as error:  # noqa: BLE001 - nothing a message does may end the loop
             _LOG.exception("could not handle %s", topic)
             return [self._refusal(suffix, f"the command could not be handled: {type(error).__name__}")]
+
+    def _common_verb(self, suffix: str) -> MqttPublish:
+        """`stop` takes the SMEMA outputs down; nothing here can stop, pause or resume OpenPnP, and the answer says so."""
+        has_smema = self._smema_receiver is not None or self._smema_sender is not None
+        done = False
+        if suffix != "cmd/stop":
+            reason = "this bridge cannot pause or resume OpenPnP: do it in OpenPnP"
+        elif has_smema:
+            self.withdraw_smema()
+            done = True
+            reason = "the SMEMA outputs were withdrawn; OpenPnP keeps running, stop it in OpenPnP"
+        else:
+            reason = "nothing was stopped: OpenPnP keeps running, stop it in OpenPnP"
+        result = {"allowed": suffix == "cmd/stop", "executed": done, "reason": reason}
+        return MqttPublish(f"{TOPIC_PREFIX}{suffix}/result", json.dumps(result), qos=RESULT_QOS)
 
     def _read_state(self) -> OpenPnpObservation | None:
         """What OpenPnP last reported, or None without a state source. A source that fails is an OFFLINE machine, never an idle one."""
@@ -317,9 +338,9 @@ class OpenPnpMqttBridge:
             try:
                 decoded = json.loads(payload)
             except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": f"malformed payload: {error}"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": f"malformed payload: {error}"}), qos=RESULT_QOS)]
             if not isinstance(decoded, dict):
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "the payload must be a JSON object"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "the payload must be a JSON object"}), qos=RESULT_QOS)]
             request = decoded
         with self._smema_lock:
             return self._handle_smema_locked(suffix, request, result_topic)
@@ -335,20 +356,20 @@ class OpenPnpMqttBridge:
         decision: SmemaDecision
         if suffix == "cmd/smema_ready":
             if self._smema_receiver is None:
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "this cell has no SMEMA receiver"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "this cell has no SMEMA receiver"}), qos=RESULT_QOS)]
             wanted = request.get("ready")
             if not isinstance(wanted, bool):
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": self._smema_receiver.asserted, "reason": "ready must be true or false"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": self._smema_receiver.asserted, "reason": "ready must be true or false"}), qos=RESULT_QOS)]
             decision = self._smema_receiver.set_ready(wanted, self._cell_state(), observed, fixture_empty=empty)
         else:
             if self._smema_sender is None:
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "this cell has no SMEMA sender"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": False, "reason": "this cell has no SMEMA sender"}), qos=RESULT_QOS)]
             wanted = request.get("available")
             if not isinstance(wanted, bool):
-                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": self._smema_sender.asserted, "reason": "available must be true or false"}))]
+                return [MqttPublish(result_topic, json.dumps({"allowed": False, "asserted": self._smema_sender.asserted, "reason": "available must be true or false"}), qos=RESULT_QOS)]
             decision = self._smema_sender.offer(wanted, self._cell_state(), observed, board_staged=staged)
         result = {"allowed": decision.allowed, "asserted": decision.asserted, "reason": decision.reason, "observed": observed is not None}
-        return [MqttPublish(result_topic, json.dumps(result)), self._smema_state()]
+        return [MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS), self._smema_state()]
 
     # --- the code on the board -------------------------------------------------------------------------------------
 
@@ -382,7 +403,7 @@ class OpenPnpMqttBridge:
         result: dict[str, object] = {"allowed": False, "handoff": "none", "reason": reason, "mode": "simulation-only"}
         if suffix == "cmd/handoff":
             result["identity_fingerprint"] = None
-        return MqttPublish(f"{TOPIC_PREFIX}{suffix}/result", json.dumps(result))
+        return MqttPublish(f"{TOPIC_PREFIX}{suffix}/result", json.dumps(result), qos=RESULT_QOS)
 
     def _handle_job(self, payload: bytes) -> MqttPublish:
         result_topic = f"{TOPIC_PREFIX}cmd/job/result"
@@ -400,7 +421,7 @@ class OpenPnpMqttBridge:
         except (json.JSONDecodeError, BridgeError, UnicodeDecodeError) as error:
             decision: Any = {"allowed": False, "handoff": "none", "reason": f"malformed job payload: {error}", "mode": "simulation-only", "observed": False}
             if not self._is_abort(payload):
-                return MqttPublish(result_topic, json.dumps(decision))
+                return MqttPublish(result_topic, json.dumps(decision), qos=RESULT_QOS)
             return self._abort(result_topic)  # an abort that names no board still takes the outputs down
         if job.phase is JobPhase.ABORT:
             # first of all: whatever the key, the store or the board say, an abort takes the outputs down
@@ -439,7 +460,7 @@ class OpenPnpMqttBridge:
                 self._withdraw_smema()
                 if self._smema_receiver is not None or self._smema_sender is not None:
                     result["smema_withdrawn"] = True
-            return self._answer(key, MqttPublish(result_topic, json.dumps(result)))
+            return self._answer(key, MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS))
         except Exception as error:  # noqa: BLE001
             _LOG.exception("cmd/job failed")
             return self._answer(key, self._refusal("cmd/job", f"the job could not be handled: {type(error).__name__}"))
@@ -461,7 +482,7 @@ class OpenPnpMqttBridge:
             with self._smema_lock:
                 self._withdraw_smema()
             result["smema_withdrawn"] = True
-        return MqttPublish(result_topic, json.dumps(result))
+        return MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS)
 
     def _handle_handoff(self, payload: bytes) -> list[MqttPublish]:
         result_topic = f"{TOPIC_PREFIX}cmd/handoff/result"
@@ -489,7 +510,7 @@ class OpenPnpMqttBridge:
                 "identity_fingerprint": None,
                 "mode": "simulation-only",
             }
-            return [MqttPublish(result_topic, json.dumps(result))]
+            return [MqttPublish(result_topic, json.dumps(result), qos=RESULT_QOS)]
         key = f"handoff:{job.idempotency_key}"
         repeat = self._repeat(key, result_topic)
         if repeat is not None:
@@ -509,7 +530,7 @@ class OpenPnpMqttBridge:
             answer["observed"] = observation is not None and observation.observed
             if observation is not None and not observation.observed:
                 answer["observation_reason"] = observation.reason
-            published = [self._answer(key, MqttPublish(result_topic, json.dumps(answer)))]
+            published = [self._answer(key, MqttPublish(result_topic, json.dumps(answer), qos=RESULT_QOS))]
             if self._trace_recorder is not None:
                 try:
                     published.extend(self._trace_recorder.on_handoff(job.phase, result, identity))
@@ -529,7 +550,7 @@ class OpenPnpMqttBridge:
             stored = self._report_for_key_in_doubt(key)
         if stored is None:
             stored = json.dumps({"allowed": False, "handoff": "none", "reason": "this idempotency_key was already handled"})
-        return MqttPublish(result_topic, stored)
+        return MqttPublish(result_topic, stored, qos=RESULT_QOS)
 
     def _report_for_key_in_doubt(self, key: str) -> str | None:
         """What OpenPnP says now about a job or hand-off whose first attempt left no answer; it is stored, so a third repeat gets the same one.
@@ -631,6 +652,10 @@ def _watch_smema(bridge: Any, client: object, interval: float, stop: threading.E
                 _LOG.warning("the SMEMA state could not be published")
 
 
+def _on_terminate(signum: int, frame: object) -> None:
+    raise SystemExit(0)
+
+
 def run_forever(
     bridge: OpenPnpMqttBridge,
     host: str,
@@ -660,6 +685,9 @@ def run_forever(
     dispatcher = MessageDispatcher(bridge, **hardening.dispatcher_kwargs())  # type: ignore[arg-type]  # the keywords are ints; the stop verbs stay the default
     guard = getattr(bridge, "global_stop", None)  # a bridge object that is not one of ours has none: nothing to follow
     watch_stop = threading.Event()
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGTERM, _on_terminate)  # how systemd stops a service: leave through the `finally` below, as on Ctrl+C
+    client = None
     try:
         client = open_bridge_client(
             host,
@@ -687,4 +715,10 @@ def run_forever(
                 bridge.withdraw_smema()
             except Exception:  # noqa: BLE001
                 _LOG.exception("the SMEMA outputs could not be withdrawn on shutdown")
+        connected = getattr(client, "is_connected", None)
+        if callable(connected) and connected():
+            try:
+                client.publish(f"{TOPIC_PREFIX}availability", "offline", qos=1, retain=True)  # type: ignore[attr-defined]  # an orderly end does not fire the Last Will
+            except Exception:  # noqa: BLE001
+                _LOG.warning("could not announce that the bridge is leaving", exc_info=True)
         dispatcher.close(wait=False)
