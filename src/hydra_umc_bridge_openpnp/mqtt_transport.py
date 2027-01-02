@@ -53,6 +53,7 @@ the loop.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import signal
@@ -69,7 +70,7 @@ from hydra_umc_sdk.bridge_transport import BridgeHardening, hardening_from_envir
 from hydra_umc_sdk.bridge_transport import MessageDispatcher as SharedMessageDispatcher
 from hydra_umc_sdk.bridge_transport import MqttPublish, connect_with_retry, open_bridge_client  # noqa: F401
 
-from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect
+from hydra_umc_sdk.global_stop import GlobalStopGuard, GlobalStopSettings, follow_on_connect, settings_from_environment
 from .board_flow import BoardFlow
 from .handoff import BoardIdentity, SimulatedBoardHandoff, simulate_board_handoff
 from .board_code import CodeCheck, CodeSource, MODE_OFF, board_code_mode_from_environment, check_board_code
@@ -94,6 +95,15 @@ RESULT_QOS = 1  # an answer to a command is published at least once, like the ot
 MOVING_VERBS: frozenset[str] = frozenset({"cmd/handoff"})
 SMEMA_ASSERTIONS = {"cmd/smema_ready": "ready", "cmd/smema_offer": "available"}
 GLOBAL_STOP_ENVIRONMENT_NAME = "OPENPNP"
+
+# Obeying the global stop is the factory setting: a host switches it off with one of these words in HYDRA_UMC_OPENPNP_GLOBAL_STOP.
+GLOBAL_STOP_OFF_WORDS = frozenset({"0", "false", "no", "off"})
+
+
+def global_stop_settings_from_environment() -> GlobalStopSettings:
+    """The `HYDRA_UMC_OPENPNP_GLOBAL_STOP*` switches of the host, with the stop obeyed unless the first one says 0, false, no or off."""
+    value = os.environ.get(f"HYDRA_UMC_{GLOBAL_STOP_ENVIRONMENT_NAME}_GLOBAL_STOP", "").strip().lower()
+    return dataclasses.replace(settings_from_environment(GLOBAL_STOP_ENVIRONMENT_NAME), enabled=value not in GLOBAL_STOP_OFF_WORDS)
 # Off unless this is "1": a repeated key whose first attempt left no answer is answered with the state OpenPnP itself reported instead of a plain refusal.
 IN_DOUBT_CONSULT_ENVIRONMENT = "HYDRA_UMC_OPENPNP_IN_DOUBT_CONSULT"
 
@@ -167,13 +177,13 @@ class OpenPnpMqttBridge:
         self._idempotency = idempotency
         # a repeated key whose first attempt left no answer is refused, or (HYDRA_UMC_OPENPNP_IN_DOUBT_CONSULT=1, off by default) answered with the state OpenPnP itself reported; it is never run again
         self.in_doubt_consult = in_doubt_consult_from_environment() if in_doubt_consult is None else bool(in_doubt_consult)
-        # follows the global stop that the server announces (global_stop.py); off unless HYDRA_UMC_OPENPNP_GLOBAL_STOP=1 or a guard is given
+        # follows the global stop that the server announces (global_stop.py); on unless HYDRA_UMC_OPENPNP_GLOBAL_STOP says 0, false, no or off, or a guard is given
         if isinstance(global_stop, GlobalStopGuard):
             self.global_stop = global_stop
         elif global_stop is not None:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
-            self.global_stop = GlobalStopGuard.from_environment(GLOBAL_STOP_ENVIRONMENT_NAME)
+            self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
 
     def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> list[MqttPublish]:
         """Route one real inbound MQTT message. An unrecognised `cmd/`
@@ -616,6 +626,9 @@ def _on_connected(bridge: object, guard: object):
         client.subscribe(SETTINGS_TOPIC, qos=1)  # type: ignore[attr-defined]
         if follow_stop is not None:
             follow_stop(client)
+
+    on_connected.before_commands = follow_stop is not None  # type: ignore[attr-defined]
+    on_connected.guard = getattr(follow_stop, "guard", None)  # type: ignore[attr-defined]
 
     return on_connected
 

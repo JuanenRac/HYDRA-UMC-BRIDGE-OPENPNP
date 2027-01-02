@@ -121,7 +121,7 @@ flowchart LR
 * ✅ **逐板追溯:** `traceability.py` 汇集每块板的交接,并在其周期结束时把追溯记录发布到 `hydra/bridges/openpnp/event/board`(QoS 1,不保留),同时向 HYDRA-UMC-DATALAKE 发送每一步一个 `board_handoff` 样本(源为 `board-<指纹>`),外加一个 `production_event`(`good`、`cycleTimeS`),HYDRA-UMC-PRODUCTION-REPORTS 据此计算 OEE。默认只有指纹会离开;工厂允许时可附带标识符。数据湖宕机绝不会让单元停下:样本会等待,并随下一条追溯记录发出。*(已实现,已针对本地 HTTP 服务器测试)*
 * ✅ **板上编码:** `board_code.py` 把从板上读到的 DataMatrix 与作业指定的板卡进行比对(`HYDRA_UMC_OPENPNP_BOARD_CODE`:默认 `off`,可选 `advisory` 或 `required`);编码不同则拒绝,没有指定板卡的作业采用读到的唯一编码,不是稳定标识符的内容不算编码。编码来自 HYDRA-UMC-VISION-NODE 的 `POST /read-code`(`VisionNodeCodeSource`)。*(已实现,尚未在真实标签上试过)*
 * ✅ **加固的 MQTT 循环与诚实的回复:** 过大(超过 16 KiB)或无法读取的负载、深度嵌套的 JSON 以及任何意外故障,都会在结果主题上得到拒绝回复,绝不会终止循环;`cmd/job` 与 `cmd/handoff` 使用各自独立的幂等键空间(`job:`/`handoff:`),因此经门控检查的任务仍可用同一个键进行交接,并保留其身份指纹;`cmd/job` 的回复带有 `"mode": "simulation-only"` 和 `"observed": false`(没有任何东西在观察 OpenPnP:机器状态由请求方自行声明),通过它发出的 ABORT 会说明没有停止任何东西;门控与交接追踪共用同一条电路板标识规则,`cmd/handoff` 接受 `slot_id`、`rack_id` 和 `table_id`,带有 DOCTYPE 的 `machine.xml` 无论采用何种编码都会被拒绝;桥接在带遗嘱(Last Will)的 `availability` 主题上宣告自己。*(已实现,在 `tests/test_hardening.py` 中测试)*
-* ✅ **跟随全局停止（默认关闭）:** 设置 `HYDRA_UMC_OPENPNP_GLOBAL_STOP=1` 后，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：任务（中止放行）、交接和置位 SMEMA 线。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*
+* ✅ **跟随全局停止（出厂默认开启）:** 除非 `HYDRA_UMC_OPENPNP_GLOBAL_STOP` 设为 `0`、`false`、`no` 或 `off`，桥接读取服务器在 `hydra/swarm/safety/estop` 上的保留通知；通知为 `SAFE_STOP` 或无法读取时，它会带原因拒绝：任务（中止放行）、交接和置位 SMEMA 线。停止命令和只读请求照常工作，只有 `READY` 才能解除拒绝。*（已实现，已对真实代理测试；从未与真实服务器一起运行）*服务器只有在自身的开关打开时才发布停止（默认关闭），因此没有任何发布时不会拒绝任何内容（严格模式除外）。启用代理的访问列表时，还必须允许本桥接的用户订阅 `hydra/swarm/safety/estop`。尚未在真实机器上试过。
 * ✅ **从环境选择的 SMEMA 线路（默认关闭）：** `smema_from_environment()` 根据 `HYDRA_UMC_OPENPNP_SMEMA` 构建接收端和发送端：`off`（默认）、`simulated`（每个角色一个 `SimulatedSmemaNeighbour`，无需硬件）或 `gpio`（`..._CHIP`，以及单元所承担的每个角色的 `..._RECEIVER_INPUT` / `..._RECEIVER_OUTPUT` 和 `..._SENDER_INPUT` / `..._SENDER_OUTPUT`；接口板有反相时用 `..._INPUT_ACTIVE_LOW` / `..._OUTPUT_ACTIVE_LOW`）。某个角色只给了两条线中的一条、同一条线被用两次或缺少芯片，都会在打开任何线路之前被拒绝。*（已实现，用记录器代替 libgpiod 测试；真实线路和 12 至 24 V 接口板属于未试过的硬件）*
 
 ## 🔒 安全与防护
@@ -157,7 +157,7 @@ flowchart LR
 | `HYDRA_UMC_OPENPNP_STATE_FILE` | 未设置 | OpenPnP 事件脚本写入的文件路径；未设置表示没有状态来源 |
 | `HYDRA_UMC_OPENPNP_STATE_MAX_AGE_SECONDS` | `900` | 状态文件多旧之后不再可信 |
 | `HYDRA_UMC_OPENPNP_IN_DOUBT_CONSULT` | 关闭 | `1` 时，对首次尝试未留下应答的重复任务或交接键，不再直接拒绝，而是用OpenPnP 自身上报的状态作答；不会再次执行任何操作 |
-| `HYDRA_UMC_OPENPNP_GLOBAL_STOP` | 关闭 | `1` 跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：任务（中止放行）、交接和置位 SMEMA 线；只有 `READY` 才能解除。`HYDRA_UMC_OPENPNP_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_OPENPNP_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
+| `HYDRA_UMC_OPENPNP_GLOBAL_STOP` | 开启 | `0`、`false`、`no` 或 `off` 可关闭。开启时跟随服务器的全局停止：只要保留主题 `hydra/swarm/safety/estop` 上最新的通知是 `SAFE_STOP`（或无法读取），桥接就会带原因拒绝：任务（中止放行）、交接和置位 SMEMA 线；只有 `READY` 才能解除。`HYDRA_UMC_OPENPNP_GLOBAL_STOP_TOPIC` 可更改主题，`HYDRA_UMC_OPENPNP_GLOBAL_STOP_STRICT=1` 会在收到第一条通知之前也拒绝 |
 | `HYDRA_MQTT_USERNAME` | 无 | MQTT 用户名；代理将其绑定到客户端 ID 前缀 |
 | `HYDRA_MQTT_PASSWORD` | 无 | 密码；只能与用户名一起使用 |
 | `HYDRA_MQTT_PASSWORD_FILE` | 无 | 从文件读取的密码（Docker 或 systemd 机密）；设置了 `HYDRA_MQTT_PASSWORD` 时忽略 |
