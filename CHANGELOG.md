@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A switched-off global stop is said at start:** when the local configuration switches it off (`HYDRA_UMC_OPENPNP_GLOBAL_STOP`), the bridge writes a warning as it starts that it will not obey a global stop. The setting of the installation is respected: nothing is changed or overwritten. Note for existing installations: a setting kept from before stays off until you switch it on.
+
 ## [0.3.3] - The global stop is obeyed as shipped and stopping the service takes the line down
 
 - Documentation: the server now announces the global stop as it comes (`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` turns that off), while its MQTT bridge is on (off by default).
