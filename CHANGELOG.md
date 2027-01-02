@@ -4,9 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_OPENPNP_SIGNED_COMMANDS=yes` every `cmd/job` (and every `cmd/handoff`) must be signed with the key in `HYDRA_UMC_OPENPNP_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
-- Repository structure: the number of automated tests shown in the tree and in the picture is the current one (346).
-- READMEs: the number of automated tests is the one of the last run on GitHub (346).
+- Repository structure: the number of automated tests shown in the tree and in the picture is the current one (349).
+- READMEs: the number of automated tests is the one of the last run on GitHub (349).
 
 ## [0.3.2] - Abort and global stop take the SMEMA outputs down
 
