@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- Documentation: the server now announces the global stop as it comes (`HYDRA_UMC_SAFETY_PUBLISH_STOP=0` turns that off), while its MQTT bridge is on (off by default).
 - **Obeying the global stop is now the factory setting:** the bridge follows the announcement of the server without being asked; `HYDRA_UMC_OPENPNP_GLOBAL_STOP` set to `0`, `false`, `no` or `off` switches it off. Where no stop is announced nothing is refused (unless the strict switch is on); a warning in the log says the state of the stop is unknown. With the access list of the broker on, allow the user of the bridge to subscribe to `hydra/swarm/safety/estop`. Not tried with a real machine.
 - **The stop of the server is answered:** `cmd/stop` withdraws both SMEMA outputs and says that OpenPnP keeps running; `cmd/pause` and `cmd/resume` say that this bridge cannot do them. Before, the three were ignored.
 - **A service stop takes the line down:** SIGTERM now leaves the same way as Ctrl+C, so both SMEMA outputs are withdrawn and `availability` says `offline`. Tested with fakes, never on a line.
