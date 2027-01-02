@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The stop of the server is answered:** `cmd/stop` withdraws both SMEMA outputs and says that OpenPnP keeps running; `cmd/pause` and `cmd/resume` say that this bridge cannot do them. Before, the three were ignored.
+- **A service stop takes the line down:** SIGTERM now leaves the same way as Ctrl+C, so both SMEMA outputs are withdrawn and `availability` says `offline`. Tested with fakes, never on a line.
+- **A misspelt board code mode is no longer off:** an unknown value of `HYDRA_UMC_OPENPNP_BOARD_CODE` is `required` and is written in the log.
+- Results of commands are published at QoS 1. The example unit lets the group write the state directory, for the scripts of OpenPnP, and the guide explains both sides.
 - **A stop that arrives late still stops:** with signed commands on, an ABORT whose signature is good is acted on even after it has expired, and each one is logged as a warning that starts with `AUDIT`; any other expired job and a bad signature are refused as before. This comes with the SDK release 0.8.0.4: every reference to HYDRA-UMC-SDK in this repository names the tag v0.8.0.4. Tested with fakes, never with a machine.
 - **The signed commands switch is obeyed:** with `HYDRA_UMC_OPENPNP_SIGNED_COMMANDS=yes` every `cmd/job` (and every `cmd/handoff`) must be signed with the key in `HYDRA_UMC_OPENPNP_COMMAND_KEY_FILE`, and without a usable key the bridge does not start. Before, the switch was accepted and unsigned jobs still ran. It stays off by default.
 - Repository structure: the number of automated tests shown in the tree and in the picture is the current one (349).

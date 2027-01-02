@@ -24,7 +24,7 @@ Every test below is **not executed**: the scripts have run against the JavaScrip
 | 5 | With SMEMA in `simulated` mode, run the hand-off. | The hand-off completes without touching a GPIO line. | not executed |
 | 6 | With SMEMA in `gpio` mode, drive the "board available" line from the upstream machine. | The bridge sees the line, answers "machine ready" only when OpenPnP is idle and releases the lines at the end. | not executed |
 | 7 | Disconnect the conveyor cable during a hand-off. | The hand-off ends as failed within its timeout; no line stays asserted. | not executed |
-| 8 | Send the global stop while a job runs. | The job is paused from OpenPnP and the state says so. | not executed |
+| 8 | Send the global stop while a job runs. | The SMEMA outputs fall and new hand-offs are refused; the bridge does not pause OpenPnP, the operator does. | not executed |
 
 ## What this bench cannot show
 

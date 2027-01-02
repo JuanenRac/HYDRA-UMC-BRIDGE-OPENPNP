@@ -25,6 +25,8 @@ ExecStart=/usr/bin/python3 -m hydra_umc_bridge_openpnp
 Restart=on-failure
 RestartSec=5
 StateDirectory=hydra-umc-bridge-openpnp
+# The event scripts run as the user of OpenPnP: add it to this group so that they can leave the state file here.
+StateDirectoryMode=2770
 ConfigurationDirectory=hydra-umc-bridge-openpnp
 ConfigurationDirectoryMode=0750
 NoNewPrivileges=true

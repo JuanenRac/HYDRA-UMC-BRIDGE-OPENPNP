@@ -26,6 +26,7 @@ codes back; the frame comes from a ``frame_provider`` (HYDRA-UMC-VISION-STREAMER
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -55,11 +56,18 @@ MAX_RESPONSE_BYTES = 64 * 1024
 
 CodeSource = Callable[[], Sequence[str]]
 
+_LOG = logging.getLogger(__name__)
+
 
 def board_code_mode_from_environment(environment: dict[str, str] | None = None) -> str:
-    """The configured mode; an unset or unknown value is ``off``, which is the behaviour without this check."""
+    """The configured mode; unset is ``off``. A word that is none of the three was meant to ask for the check: it is ``required``, and the log says so."""
     value = (environment if environment is not None else os.environ).get(MODE_ENVIRONMENT, "").strip().lower()
-    return value if value in MODES else MODE_OFF
+    if not value:
+        return MODE_OFF
+    if value not in MODES:
+        _LOG.warning("%s=%r is not one of %s: every board must show its code (required)", MODE_ENVIRONMENT, value, ", ".join(MODES))
+        return MODE_REQUIRED
+    return value
 
 
 @dataclass(frozen=True)
