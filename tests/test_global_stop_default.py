@@ -8,6 +8,7 @@
 Run against stand-ins only: no machine, broker or vehicle is involved.
 """
 
+import logging
 import os
 import unittest
 from unittest import mock
@@ -73,6 +74,23 @@ class FactoryBridgeTests(unittest.TestCase):
         self.addCleanup(dispatcher.close)
         dispatcher.on_message(client, None, FakeMessage(DEFAULT_TOPIC, SAFE_STOP, True))
         client.publish.assert_not_called()
+
+
+class SwitchedOffWarningTests(unittest.TestCase):
+    def start(self, value: str) -> list[str]:
+        with mock.patch.dict(os.environ, {ENVIRONMENT: value}):
+            with self.assertLogs("hydra_umc_bridge_openpnp.mqtt_transport", "WARNING") as logs:
+                logging.getLogger("hydra_umc_bridge_openpnp.mqtt_transport").warning("marker")  # assertLogs needs one record when nothing else is said
+                make_bridge(None)
+        return [line for line in logs.output if "global stop is switched off" in line]
+
+    def test_a_start_with_the_stop_switched_off_says_so_once_and_leaves_it_off(self) -> None:
+        lines = self.start("0")
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn(ENVIRONMENT, lines[0])
+
+    def test_a_start_that_obeys_the_stop_says_nothing_of_it(self) -> None:
+        self.assertEqual(self.start("1"), [])
 
 
 if __name__ == "__main__":

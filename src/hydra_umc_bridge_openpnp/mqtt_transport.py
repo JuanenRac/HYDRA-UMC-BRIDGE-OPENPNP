@@ -184,6 +184,11 @@ class OpenPnpMqttBridge:
             self.global_stop = GlobalStopGuard(global_stop)
         else:
             self.global_stop = GlobalStopGuard(global_stop_settings_from_environment())
+        if not self.global_stop.enabled:
+            _LOG.warning(
+                "the global stop is switched off in the local configuration (HYDRA_UMC_OPENPNP_GLOBAL_STOP): "
+                "this bridge will NOT obey a global stop. The setting is left as it is; switch it on again to obey the stop"
+            )
 
     def handle_message(self, topic: str, payload: bytes, retained: bool = False) -> list[MqttPublish]:
         """Route one real inbound MQTT message. An unrecognised `cmd/`
